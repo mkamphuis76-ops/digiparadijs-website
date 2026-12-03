@@ -1,6 +1,6 @@
 <?php
 /*
- * Radioactive Monkey – bestellingen (testversie)
+ * Radio Active Monkey – bestellingen (testversie)
  * Ontvangt een bestelling uit de winkelwagen, rekent de prijs opnieuw uit op de server,
  * mailt de bestelling naar de winkel en stuurt de klant een bevestiging.
  * Online betalen zit er nog niet in: de klant krijgt later bericht over de betaling.
@@ -15,7 +15,7 @@ header('Cache-Control: private, no-store');
 // ---- Instellingen ----------------------------------------------------------
 $TO        = 'info@digiparadijs.nl';   // hier komen de bestellingen binnen
 $FROM      = 'info@digiparadijs.nl';   // afzender: moet een adres op het eigen domein zijn
-$FROM_NAME = 'Radioactive Monkey';
+$FROM_NAME = 'Radio Active Monkey';
 const PRIJS_PER_PACK   = 15.00;        // euro per 6-pack
 const VERZEND_PER_PACK = null;         // euro per 6-pack, bijv. 6.95. null = nog niet bepaald
 const MAX_PACKS        = 20;
@@ -80,7 +80,7 @@ $regels = [
     'Bestelnummer:  ' . $order,
     'Datum:         ' . date('d-m-Y H:i'),
     '',
-    $aantal . ' × Radioactive Monkey Original, 6-pack à ' . euro(PRIJS_PER_PACK),
+    $aantal . ' × Radio Active Monkey Original, 6-pack (6 × 250 ml) à ' . euro(PRIJS_PER_PACK),
     'Subtotaal:     ' . euro($subtotaal),
     'Verzendkosten: ' . ($verzend === null ? 'nog te bepalen' : euro($verzend)),
     'Totaal:        ' . euro($totaal) . ($verzend === null ? ' + verzendkosten' : ''),
@@ -103,7 +103,7 @@ function send($to, $subject, $body, $replyTo, $from, $fromName) {
     return @mail($to, $s, $body, $h, '-f' . $from);
 }
 
-$winkel = implode("\r\n", array_merge(['Nieuwe bestelling via de testwebshop van Radioactive Monkey', ''], $regels, ['', 'Let op: de klant heeft nog niet betaald. Stuur zelf een betaalverzoek.']));
+$winkel = implode("\r\n", array_merge(['Nieuwe bestelling via de testwebshop van Radio Active Monkey', ''], $regels, ['', 'Let op: de klant heeft nog niet betaald. Stuur zelf een betaalverzoek.']));
 if (!send($TO, 'Nieuwe bestelling ' . $order . ' – ' . $naam, $winkel, $email, $FROM, $FROM_NAME)) {
     reply(['ok' => false, 'error' => 'mail'], 500);
 }
@@ -111,11 +111,11 @@ if (!send($TO, 'Nieuwe bestelling ' . $order . ' – ' . $naam, $winkel, $email,
 $klant = implode("\r\n", array_merge([
     'Hoi ' . $naam . ',',
     '',
-    'Bedankt voor je bestelling bij Radioactive Monkey. Hieronder staat wat je hebt besteld.',
+    'Bedankt voor je bestelling bij Radio Active Monkey. Hieronder staat wat je hebt besteld.',
     'Je hebt nog niet betaald: je krijgt van ons apart bericht over de betaling.',
     '',
-], $regels, ['', 'Vragen? Antwoord gewoon op deze mail.', '', 'Unleash the monkey.', 'Radioactive Monkey']));
-send($email, 'Je bestelling ' . $order . ' bij Radioactive Monkey', $klant, $TO, $FROM, $FROM_NAME);
+], $regels, ['', 'Vragen? Antwoord gewoon op deze mail.', '', 'Unleash the monkey. Fuel the body. Ignite the mind.', '', 'Radio Active Monkey', 'RAM Energy is onderdeel van Aether Aero Industries', 'Achterveld, Nederland', 'KvK 08138773 · btw NL001952239B17']));
+send($email, 'Je bestelling ' . $order . ' bij Radio Active Monkey', $klant, $TO, $FROM, $FROM_NAME);
 
 $hits[] = time();
 $_SESSION['bestellingen'] = $hits;

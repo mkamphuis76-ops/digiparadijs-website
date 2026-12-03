@@ -1,5 +1,5 @@
 <?php
-// Afgeschermde testversie van de website van Radioactive Monkey.
+// Afgeschermde testversie van de website van Radio Active Monkey.
 // Het wachtwoord staat hier alleen als hash. Nieuw wachtwoord? Maak een nieuwe hash met
 // php -r 'echo password_hash("nieuw-wachtwoord", PASSWORD_DEFAULT);' en vervang PW_HASH.
 const PW_HASH = '$2y$10$lZXq/x54Kxdpfpa0gALoceKED60AIGaUVC8b1/WfItN.wf.DdjUce';
@@ -36,7 +36,7 @@ if (!empty($_SESSION['ok'])) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Testversie | Radioactive Monkey</title>
+<title>Testversie | Radio Active Monkey</title>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;min-height:100%;background:#0A0A0B;color:#F2F2EE;font-family:Archivo,system-ui,sans-serif}
@@ -54,7 +54,7 @@ button:hover{background:#B4FF85}
 </head>
 <body>
 <main>
-  <h1>Radioactive Monkey</h1>
+  <h1>Radio Active Monkey</h1>
   <p>Deze testversie is nog niet openbaar. Vul het wachtwoord in om verder te gaan.</p>
   <form method="post">
     <label for="wachtwoord">Wachtwoord</label>
