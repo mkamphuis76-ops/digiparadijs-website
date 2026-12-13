@@ -1,0 +1,13 @@
+# HS Facturen: alleen via index.php (met wachtwoord) te gebruiken
+DirectoryIndex index.php
+<FilesMatch "\.(html|txt|md|json)$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 /hsfacturen/\.hsf/
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow"
+</IfModule>
+Options -Indexes
