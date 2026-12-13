@@ -12,6 +12,11 @@ const IDLE_SEC  = 1800;
 const MAX_FOUT  = 5;
 const BLOK_SEC  = 900;
 const MIN_LEN   = 12;
+// Mailen van facturen vanaf de server
+const MAIL_FROM      = 'info@digiparadijs.nl';         // afzender: adres op het eigen domein (anders komt de mail in spam)
+const MAIL_FROM_NAAM = 'HS Advies & Begeleiding';
+const MAIL_KOPIE     = 'hazelsmulders86@icloud.com';   // antwoorden van klanten en een kopie van elke factuur
+const MAX_MAILS_UUR  = 20;
 
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: private, no-store, max-age=0');
@@ -119,8 +124,47 @@ if (!empty($_SESSION['ok'])) {
         exit;
     }
 
+    if (isset($_GET['ping'])) { http_response_code(204); exit; }
+
+    // Factuur versturen (vanuit de app, met de PDF als bijlage)
+    if (isset($_GET['verstuur']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        header('Content-Type: application/json; charset=utf-8');
+        $in = json_decode((string) file_get_contents('php://input'), true);
+        $antwoord = function (bool $ok, string $m = '', int $code = 200) { http_response_code($code); echo json_encode(['ok' => $ok, 'melding' => $m]); exit; };
+        if (!is_array($in) || !hash_equals((string) ($_SESSION['csrf'] ?? ''), (string) ($in['csrf'] ?? ''))) { $antwoord(false, 'De pagina was verlopen. Ververs de pagina en probeer het opnieuw.', 403); }
+        $aan = trim((string) ($in['aan'] ?? ''));
+        $onderwerp = trim(str_replace(["\r", "\n"], ' ', (string) ($in['onderwerp'] ?? '')));
+        $tekst = str_replace("\r", '', (string) ($in['tekst'] ?? ''));
+        $naam = preg_replace('/[^A-Za-z0-9_.\-]+/', '_', (string) ($in['bestand'] ?? 'factuur.pdf'));
+        $pdf = base64_decode((string) ($in['pdf'] ?? ''), true);
+        if (!filter_var($aan, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n,;]/', $aan)) { $antwoord(false, 'Het e-mailadres van de klant klopt niet.', 400); }
+        if ($onderwerp === '' || mb_strlen($onderwerp) > 200 || mb_strlen($tekst) > 5000) { $antwoord(false, 'Onderwerp of tekst ontbreekt of is te lang.', 400); }
+        if ($pdf === false || strncmp($pdf, '%PDF', 4) !== 0 || strlen($pdf) > 5 * 1024 * 1024) { $antwoord(false, 'De PDF kon niet worden meegestuurd.', 400); }
+        if (!preg_match('/\.pdf$/i', $naam)) { $naam .= '.pdf'; }
+        // Niet te veel mails per uur
+        $mailFile = $dir . '/mails.json';
+        $tel = is_readable($mailFile) ? (json_decode((string) @file_get_contents($mailFile), true) ?: []) : [];
+        $tel = array_values(array_filter($tel, fn($x) => is_int($x) && $x > time() - 3600));
+        if (count($tel) >= MAX_MAILS_UUR) { $antwoord(false, 'Er zijn het afgelopen uur al veel facturen verstuurd. Probeer het later opnieuw.', 429); }
+
+        $grens = 'hsf-' . bin2hex(random_bytes(12));
+        $enc = fn(string $t) => '=?UTF-8?B?' . base64_encode($t) . '?=';
+        $headers  = 'From: ' . $enc(MAIL_FROM_NAAM) . ' <' . MAIL_FROM . ">\r\n";
+        $headers .= 'Reply-To: ' . MAIL_KOPIE . "\r\n";
+        $headers .= 'Bcc: ' . MAIL_KOPIE . "\r\n";
+        $headers .= "MIME-Version: 1.0\r\n";
+        $headers .= 'Content-Type: multipart/mixed; boundary="' . $grens . "\"\r\n";
+        $body  = "--$grens\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n";
+        $body .= chunk_split(base64_encode(str_replace("\n", "\r\n", $tekst))) . "\r\n";
+        $body .= "--$grens\r\nContent-Type: application/pdf; name=\"$naam\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$naam\"\r\n\r\n";
+        $body .= chunk_split(base64_encode($pdf)) . "\r\n--$grens--\r\n";
+        if (!@mail($aan, $enc($onderwerp), $body, $headers, '-f' . MAIL_FROM)) { $antwoord(false, 'De mailserver kon de factuur niet versturen.', 500); }
+        $tel[] = time(); @file_put_contents($mailFile, json_encode($tel), LOCK_EX);
+        $antwoord(true);
+    }
+
     header('Content-Type: text/html; charset=utf-8');
-    readfile(__DIR__ . '/app.html');
+    echo str_replace('__CSRF__', h($_SESSION['csrf']), (string) file_get_contents(__DIR__ . '/app.html'));
     exit;
 }
 
