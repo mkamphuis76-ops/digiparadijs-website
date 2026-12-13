@@ -513,7 +513,9 @@ fillKlantSel();renderLines();
 if(klanten.length)loadKlant();else render();
 renderHist();
 $('mlShare').onclick=sharePdf;
-fetch('./?nummers',{credentials:'same-origin'}).then(r=>r.json()).then(n=>{if(Array.isArray(n)){window.serverNrs=n;const nr=$('nr');if(/^\d{4}-\d{3,}$/.test(nr.value)){nr.value=nextNumber($('datum').value);render()}}}).catch(()=>{});
+fetch('./?nummers',{credentials:'same-origin'}).then(r=>r.json()).then(n=>{if(Array.isArray(n)){window.serverNrs=n;window.serverBron=true;
+  const voor=historie.length;historie=historie.filter(h=>n.includes(h.nr));if(historie.length!==voor){store.set('historie',historie);renderHist()}
+  const nr=$('nr');if(/^\d{4}-\d{3,}$/.test(nr.value)){nr.value=nextNumber($('datum').value);render()}}}).catch(()=>{});
 
 (function(){let t;const reset=()=>{clearTimeout(t);t=setTimeout(()=>{location.href='./?uitloggen=tijd'},30*60*1000)};
   let ping=Date.now();const levend=()=>{reset();if(Date.now()-ping>5*60*1000){ping=Date.now();fetch('./?ping',{credentials:'same-origin'}).catch(()=>{})}};
