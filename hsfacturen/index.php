@@ -241,6 +241,22 @@ if (!empty($_SESSION['ok'])) {
         exit;
     }
 
+    // Factuur (of een heel jaar) verwijderen uit het archief
+    if (isset($_GET['verwijder']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!csrf_ok()) { naar('./?archief'); }
+        $weg = 0;
+        $wis = function (string $pdf) use (&$weg) { if (@unlink($pdf)) { $weg++; } @unlink($pdf . '.json'); $map = dirname($pdf); if (count(glob($map . '/*')) === 0) { @rmdir($map); } };
+        if (preg_match('/^20\d\d$/', (string) ($_POST['jaar'] ?? ''))) {
+            foreach ((array) glob($archief . '/' . $_POST['jaar'] . '/*/*.pdf') as $f) { $wis($f); }
+            @rmdir($archief . '/' . $_POST['jaar']);
+        } elseif (($pad = $veilig((string) ($_POST['pdf'] ?? ''))) && preg_match('/\.pdf$/i', $pad)) {
+            $wis($pad);
+            $j = dirname($pad, 2); if (count(glob($j . '/*')) === 0) { @rmdir($j); }
+        }
+        $_SESSION['melding'] = $weg === 1 ? '1 factuur verwijderd.' : $weg . ' facturen verwijderd.';
+        naar('./?archief');
+    }
+
     // Overzicht van alle opgeslagen facturen
     if (isset($_GET['archief'])) {
         $html = '';
@@ -256,16 +272,18 @@ if (!empty($_SESSION['ok'])) {
                 $blok .= '<details class="klant"><summary>📁 ' . h($k) . ' <span>' . count($pdfs) . '</span></summary><ul>';
                 foreach ($pdfs as $b) {
                     $rel = rawurlencode("$jaar/$k/$b");
-                    $blok .= '<li><a href="./?pdf=' . $rel . '" target="_blank" rel="noopener">' . h(preg_replace('/\.pdf$/i', '', str_replace('_', ' ', $b))) . '</a> <a class="dl" href="./?pdf=' . $rel . '&amp;download" title="Downloaden">⬇</a><small>' . date('d-m-Y', filemtime("$archief/$jaar/$k/$b")) . '</small></li>';
+                    $blok .= '<li><a href="./?pdf=' . $rel . '" target="_blank" rel="noopener">' . h(preg_replace('/\.pdf$/i', '', str_replace('_', ' ', $b))) . '</a> <a class="dl" href="./?pdf=' . $rel . '&amp;download" title="Downloaden">⬇</a><small>' . date('d-m-Y', filemtime("$archief/$jaar/$k/$b")) . '</small>'
+                        . '<form method="post" action="./?verwijder" onsubmit="return confirm(\'Deze factuur definitief verwijderen? Dit kan niet ongedaan worden gemaakt.\')"><input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '"><input type="hidden" name="pdf" value="' . h("$jaar/$k/$b") . '"><button class="weg" title="Verwijderen" aria-label="Verwijderen">✕</button></form></li>';
                 }
                 $blok .= '</ul></details>';
             }
-            if ($blok) { $html .= '<section class="jaar"><h2>' . h($jaar) . ' <span>' . $aantal . ' facturen</span></h2>' . $blok . (class_exists('ZipArchive') ? '<p class="zip"><a href="./?zip=' . h($jaar) . '">⬇ Alle facturen van ' . h($jaar) . ' downloaden (ZIP, voor je boekhouder)</a></p>' : '') . '</section>'; }
+            if ($blok) { $html .= '<section class="jaar"><h2>' . h($jaar) . ' <span>' . $aantal . ' facturen</span></h2>' . $blok . (class_exists('ZipArchive') ? '<p class="zip"><a href="./?zip=' . h($jaar) . '">⬇ Alle facturen van ' . h($jaar) . ' downloaden (ZIP, voor je boekhouder)</a></p>' : '')
+                . '<form method="post" action="./?verwijder" class="alles" onsubmit="return confirm(\'Alle ' . $aantal . ' facturen van ' . h($jaar) . ' definitief verwijderen? Dit kan niet ongedaan worden gemaakt.\')"><input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '"><input type="hidden" name="jaar" value="' . h($jaar) . '"><button class="licht">Alle facturen van ' . h($jaar) . ' verwijderen</button></form></section>'; }
         }
         pagina('Opgeslagen facturen', '
           <h1>Opgeslagen facturen</h1>
           <p>Elke factuur die je maakt, wordt hier veilig bewaard, per jaar en per klant.</p>
-          ' . ($html ?: '<p class="status">Er zijn nog geen facturen opgeslagen.</p>') . '
+          ' . melding((string) ($_SESSION['melding'] ?? ''), 'ok') . (function () { unset($_SESSION['melding']); return ''; })() . ($html ?: '<p class="status">Er zijn nog geen facturen opgeslagen.</p>') . '
           <p class="terug"><a href="./">← Terug naar HS Facturen</a></p>', true, 'archief');
         exit;
     }
@@ -348,6 +366,7 @@ body.met-menu{display:block;padding:0;place-items:normal}body.met-menu .logo,bod
 .klant{border:1px solid #e6dccb;border-radius:10px;margin:0 0 .5rem;background:#fff}.klant summary{cursor:pointer;padding:.7rem .9rem;font-weight:600}.klant summary span{float:right;background:#eef3ea;color:#3a5d3c;border-radius:20px;padding:0 .55rem;font-size:.8rem;line-height:1.6}
 .klant ul{list-style:none;margin:0;padding:0 .9rem .6rem}.klant li{display:flex;gap:.6rem;align-items:center;padding:.45rem 0;border-top:1px solid #f0e9dc}.klant li a{color:#33403f;text-decoration:none;flex:1}.klant li a:hover{text-decoration:underline}.klant li a.dl{flex:0;color:#3a5d3c;font-size:1.1rem}.klant small{color:#6e7a76}
 .zip a{color:#3a5d3c;font-weight:600}
+.klant li form{margin:0}.klant li button.weg{width:auto;min-height:0;background:none;color:#b3412f;border:0;font-size:.95rem;padding:.2rem .35rem;border-radius:6px}.klant li button.weg:hover{background:#fbe3df}.alles{margin-top:.8rem}.alles button{min-height:44px;font-size:.92rem}
 .jaarkeuze{margin:0 0 1rem}.jaarkeuze select{font:inherit;padding:.4rem .6rem;border-radius:8px;border:1.5px solid #d9ccb6}
 .kw{margin:0 0 1.6rem}.kw h2{font-size:1.1rem;color:#3a5d3c;margin:0 0 .5rem}
 .kw table{width:100%;border-collapse:collapse;font-size:.92rem;background:#fff;border:1px solid #e6dccb;border-radius:10px;overflow:hidden}
