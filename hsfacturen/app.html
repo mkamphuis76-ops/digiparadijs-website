@@ -132,7 +132,7 @@ table.s .n{text-align:right;white-space:nowrap}
   <div class="msg" id="msg"></div>
   <div class="card" id="mailBox" hidden style="margin-top:12px">
     <h2>E-mail versturen</h2>
-    <p style="margin:0 0 12px;font-size:14px;line-height:1.5">De PDF staat in je map Downloads. Kies hieronder waar je mailt. Er opent een nieuwe e-mail met alles al ingevuld. Voeg daar de PDF toe als bijlage en klik op Verzenden.</p>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.5"><span id="mlWaar">De PDF staat in je map Downloads.</span> Kies hieronder waar je mailt. Er opent een nieuwe e-mail met alles al ingevuld. Voeg daar de PDF toe als bijlage en klik op Verzenden.</p>
     <div style="display:grid;gap:8px;margin-bottom:14px">
       <a class="btn" id="mlOutlookWeb" target="_blank" rel="noopener">Outlook (online / Office 365)</a>
       <a class="btn" id="mlGmail" target="_blank" rel="noopener">Gmail</a>
@@ -367,7 +367,7 @@ function buildPdf(d){
 }
 
 
-function openMail(d,to,filename){
+function mailParts(d){
   const oms=d.regels.map(r=>r.oms).filter(Boolean).join(', ');
   const subject=`Factuur ${d.nr} – ${d.b.bNaam}`;
   const body=`Beste ${d.k.naam},
@@ -382,18 +382,24 @@ Met vriendelijke groet,
 
 ${d.b.bTnv}
 ${d.b.bNaam}${d.b.bMail?'\n'+d.b.bMail:''}`;
+  return{subject,body};
+}
+function openMail(d,to,filename){
+  const{subject,body}=mailParts(d);
   const E=encodeURIComponent;
   $('mlApp').href=`mailto:${E(to).replace('%40','@')}?subject=${E(subject)}&body=${E(body)}`;
   $('mlGmail').href=`https://mail.google.com/mail/?view=cm&fs=1&to=${E(to)}&su=${E(subject)}&body=${E(body)}`;
   $('mlOutlookWeb').href=`https://outlook.office.com/mail/deeplink/compose?to=${E(to)}&subject=${E(subject)}&body=${E(body)}`;
   $('mlTo').value=to;$('mlSub').value=subject;$('mlBody').value=body;
   try{const t=new File([lastPdf.blob],lastPdf.name,{type:'application/pdf'});$('mlShare').hidden=!(navigator.canShare&&navigator.canShare({files:[t]}))}catch(e){$('mlShare').hidden=true}
+  if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))$('mlWaar').textContent='Koos je in het deelmenu niet voor Mail? Tik dan op PDF delen hieronder en kies Mail. Het e-mailadres van de klant kun je onderaan kopiëren.';
   $('mailBox').hidden=false;$('mailBox').scrollIntoView({behavior:'smooth',block:'start'});
 }
 document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const el=$(b.dataset.copy);try{await navigator.clipboard.writeText(el.value)}catch(e){el.select();try{document.execCommand('copy')}catch(_){}}const t=b.textContent;b.textContent='Gekopieerd ✓';setTimeout(()=>b.textContent=t,1500)});
 let lastPdf=null;
 async function sharePdf(){if(!lastPdf)return;const f=new File([lastPdf.blob],lastPdf.name,{type:'application/pdf'});
-  try{await navigator.share({files:[f],title:lastPdf.name})}catch(e){}}
+  const mp=lastPdf.d?mailParts(lastPdf.d):null;
+  try{await navigator.share(mp?{files:[f],title:mp.subject,text:mp.body}:{files:[f],title:lastPdf.name})}catch(e){}}
 function say(t,ok){const m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'bad')}
 
 async function generate(withMail){
@@ -406,9 +412,21 @@ async function generate(withMail){
   const safe=d.k.naam.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,40);
   const filename=`Factuur_${d.nr}_${safe}.pdf`;
   const blob=doc.output();
-  lastPdf={blob,name:filename};
+  lastPdf={blob,name:filename,d};
   let saved=false;
-  try{
+  const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(isIOS){
+    const file=new File([blob],filename,{type:'application/pdf'});
+    if(withMail)say('Kies in het deelmenu Mail: de PDF en de tekst staan er dan al in. Vul alleen de ontvanger in.',true);
+    let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(_){}
+    if(canShare){
+      const mp=withMail?mailParts(d):null;
+      try{await navigator.share(mp?{files:[file],title:mp.subject,text:mp.body}:{files:[file],title:filename});saved=true}
+      catch(e){if(e&&e.name==='AbortError'){say('Je hebt het deelmenu gesloten. Tik nog een keer op de knop om de factuur te bewaren of te versturen.');return}}
+    }
+    if(!saved){const u=URL.createObjectURL(blob);const w=window.open(u,'_blank');if(!w)location.href=u;saved=true}
+  }
+  if(!saved) try{
     const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
     if(dl){await dl.save({filename,data:blob});saved=true}
     else{doc.save(filename);saved=true}
@@ -423,7 +441,7 @@ async function generate(withMail){
   if(i>=0)klanten[i]=kObj;else klanten.push(kObj);store.set('klanten',klanten);
   historie.unshift({nr:d.nr,klant:d.k.naam,datum:d.datum,tot:d.tot});historie=historie.slice(0,30);store.set('historie',historie);
   fillKlantSel(i>=0?i:klanten.length-1);renderHist();
-  if(withMail){openMail(d,mail,filename);say(`✓ ${filename} staat in je Downloads.`,true)}
+  if(withMail){openMail(d,mail,filename);say(isIOS?`✓ ${filename} is gemaakt.`:`✓ ${filename} staat in je Downloads.`,true)}
   else say(`✓ ${filename} is gemaakt.`,true);
   $('nr').value=nextNumber($('datum').value);render();
 }
